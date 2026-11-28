@@ -1,0 +1,29 @@
+# Submitted report: contains personal details, kept local only
+docs/report/
+
+# Firmware build output
+firmware/tests/core_tests
+firmware/tests/core_tests_cxx11
+build/
+
+# Node / Expo
+app/node_modules/
+app/.expo/
+app/dist/
+app/web-build/
+app/coverage/
+app/expo-env.d.ts
+app/android/
+app/ios/
+*.jks
+*.keystore
+
+# Python
+__pycache__/
+*.pyc
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+*.swp

@@ -1,0 +1,217 @@
+openapi: 3.0.3
+info:
+  title: Smart AC Device API
+  version: 2.0.0
+  description: Local REST API served by the Smart AC ESP32 controller.
+servers:
+  - url: http://{host}/api/v1
+    variables:
+      host:
+        default: 192.168.1.50
+security:
+  - ApiKey: []
+components:
+  securitySchemes:
+    ApiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, example: unknown_code }
+            message: { type: string }
+    AutoConfig:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        threshold: { type: number, minimum: 15, maximum: 45 }
+        hysteresis: { type: number, minimum: 0, maximum: 5 }
+        target: { type: integer, minimum: 16, maximum: 30 }
+        state: { type: string, enum: [disabled, no_data, idle, cooling], readOnly: true }
+        targetCodeAvailable: { type: boolean, readOnly: true }
+    Schedule:
+      type: object
+      required: [id, action, hour, minute, days]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 32 }
+        action: { type: string, enum: ['on', 'off'] }
+        hour: { type: integer, minimum: 0, maximum: 23 }
+        minute: { type: integer, minimum: 0, maximum: 59 }
+        days:
+          type: array
+          minItems: 1
+          items: { type: integer, minimum: 0, maximum: 6 }
+          description: 0 = Sunday … 6 = Saturday
+        temperature: { type: integer, description: '0 = unchanged, else 16-30', default: 0 }
+        enabled: { type: boolean, default: true }
+    IrCodes:
+      type: object
+      maxProperties: 64
+      additionalProperties:
+        type: array
+        items: { type: integer, minimum: 50, maximum: 60000 }
+        maxItems: 1024
+        description: Raw mark/space timings in microseconds (odd length)
+    Status:
+      type: object
+      properties:
+        device:
+          type: object
+          properties:
+            hostname: { type: string }
+            version: { type: string }
+            ip: { type: string }
+            rssi: { type: integer }
+            uptimeS: { type: integer }
+            freeHeap: { type: integer }
+        sensor:
+          type: object
+          properties:
+            temperatureC: { type: number, nullable: true }
+            humidityPct: { type: number, nullable: true }
+            healthy: { type: boolean }
+        time:
+          type: object
+          properties:
+            valid: { type: boolean }
+            local: { type: string, example: '2026-11-28T23:30:00+05:30' }
+            rtc: { type: boolean }
+            ntpSynced: { type: boolean }
+        auto: { $ref: '#/components/schemas/AutoConfig' }
+        ir:
+          type: object
+          properties:
+            lastCommand: { type: string }
+            codes: { type: array, items: { type: string } }
+        schedules: { type: integer }
+    Event:
+      type: object
+      properties:
+        uptimeS: { type: integer }
+        epoch: { type: integer }
+        source: { type: string, enum: [system, api, auto, schedule] }
+        message: { type: string }
+paths:
+  /health:
+    get:
+      summary: Liveness check
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  version: { type: string }
+                  uptimeS: { type: integer }
+  /status:
+    get:
+      summary: Full device status
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Status' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+  /ir/send:
+    post:
+      summary: Transmit a stored IR code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, example: poweron }
+      responses:
+        '200': { description: Sent }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /ir/codes:
+    get:
+      summary: List stored code names
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  codes: { type: array, items: { type: string } }
+    put:
+      summary: Replace all IR codes (validated, atomic)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/IrCodes' } } }
+      responses:
+        '200': { description: Replaced }
+        '422': { $ref: '#/components/responses/Error' }
+  /ir/codes/raw:
+    get:
+      summary: Download irCodes.json
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/IrCodes' } } } }
+  /auto:
+    get:
+      summary: Auto-mode settings and state
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AutoConfig' } } } }
+    put:
+      summary: Partially update auto mode
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AutoConfig' } } }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/AutoConfig' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+  /schedules:
+    get:
+      summary: List timers
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Schedule' } }
+    put:
+      summary: Replace all timers (max 16)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: array, maxItems: 16, items: { $ref: '#/components/schemas/Schedule' } }
+      responses:
+        '200': { description: Saved }
+        '422': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /events:
+    get:
+      summary: Recent device events (max 32, oldest first)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Event' } }
+  /system/reboot:
+    post:
+      summary: Restart the controller
+      responses:
+        '202': { description: Restarting }

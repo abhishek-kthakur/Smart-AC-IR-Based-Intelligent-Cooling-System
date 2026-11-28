@@ -1,0 +1,58 @@
+// Pure scheduling logic – no Arduino dependencies, unit-tested on the host.
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace smartac {
+
+enum class ScheduleAction : uint8_t { PowerOn, PowerOff };
+
+// Calendar time in the device's local timezone.
+struct LocalTime {
+  int year;       // e.g. 2026
+  uint8_t month;  // 1..12
+  uint8_t day;    // 1..31
+  uint8_t hour;   // 0..23
+  uint8_t minute; // 0..59
+  uint8_t weekday;// 0 = Sunday .. 6 = Saturday
+};
+
+constexpr uint8_t kEveryDay = 0x7F;
+constexpr size_t kMaxSchedules = 16;
+
+struct Schedule {
+  std::string id;
+  ScheduleAction action = ScheduleAction::PowerOn;
+  uint8_t hour = 0;
+  uint8_t minute = 0;
+  uint8_t daysMask = kEveryDay;   // bit0 = Sunday .. bit6 = Saturday
+  uint8_t temperature = 0;        // 0 = leave unchanged (PowerOn only)
+  bool enabled = true;
+};
+
+enum class ScheduleError : uint8_t { None, EmptyId, BadHour, BadMinute, BadTemperature, NoDays };
+
+ScheduleError validateSchedule(const Schedule& s);
+const char* scheduleErrorString(ScheduleError e);
+
+bool isDue(const Schedule& s, const LocalTime& t);
+
+// Fires each schedule at most once per matching minute, even if update()
+// is called many times during that minute (or the clock is re-synced).
+class ScheduleRunner {
+ public:
+  void setSchedules(std::vector<Schedule> schedules);
+  const std::vector<Schedule>& schedules() const { return schedules_; }
+
+  // Returns the schedules that should fire now. Empty if this minute was already handled.
+  std::vector<Schedule> due(const LocalTime& t);
+
+ private:
+  static int64_t minuteKey(const LocalTime& t);
+  std::vector<Schedule> schedules_;
+  int64_t lastMinuteKey_ = -1;
+};
+
+}  // namespace smartac
