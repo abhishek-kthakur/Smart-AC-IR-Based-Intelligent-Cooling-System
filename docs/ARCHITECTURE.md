@@ -38,7 +38,7 @@ flowchart LR
 | **REST over local HTTP**, polled by the app | Simple, debuggable with `curl`, and needs no broker or cloud. MQTT is on the roadmap for remote access. |
 | **Per-device API key** | Stops anyone else on the Wi-Fi from controlling the AC by accident or on purpose. See SECURITY.md for its limits. |
 | **Capabilities come from the device** | The app reads `ir.codes` from `/status` and disables buttons whose code isn't captured, instead of failing when tapped. |
-| **Synchronous `WebServer`** | Small and reliable. Requests are short, and IR sends take about 150 ms. |
+| **Synchronous `WebServer`** | Small and reliable. Requests are short, and one IR frame takes 170–185 ms to send. |
 
 ## Firmware modules
 

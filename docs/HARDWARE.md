@@ -16,6 +16,10 @@
 
 ## Wiring
 
+![Wiring diagram](images/wiring.svg)
+
+![The 2025 breadboard prototype](images/v1-breadboard.jpg)
+
 | From | To | Note |
 |---|---|---|
 | ESP32 **GPIO 4** | 1 kΩ → 2N2222 **base** | IR output |
@@ -42,7 +46,34 @@ Pins can be changed in the `config.h` tab of the sketch. Avoid GPIO 0, 2, 5, 12 
 ## IR LED current
 
 The transistor saturates (V<sub>CE</sub> ≈ 0.2 V) and the IR LED drops V<sub>F</sub> ≈ 1.3 V:
-I ≈ (5 − 1.3 − 0.2) / 47 Ω ≈ **75 mA peak**. The 38 kHz carrier has about a 33 % duty cycle and frames last about 150 ms, so the average current is far below the LED's 100 mA continuous rating. This is what gives reliable control from 5–7 m.
+I ≈ (5 − 1.3 − 0.2) / 47 Ω ≈ **75 mA peak**. The 38 kHz carrier has about a 33 % duty cycle and frames last 170–185 ms, so the average current is far below the LED's 100 mA continuous rating. This is what gives reliable control from 5–7 m.
+
+## Power system
+
+The device runs from either a 5 V USB adapter or a battery pack. The battery pack keeps it running through power cuts and lets it sit anywhere in the room.
+
+```
+ USB 5V ──► TP4056 (charger + DW01 protection) ──► 18650 cell (3.0–4.2 V)
+                                │ OUT+ / OUT−
+                                ▼
+                       5 V boost module (≥ 500 mA)
+                                │
+                                ▼
+                 ESP32 VIN (5 V) ──► on-board 3.3 V regulator ──► ESP32, DHT11, DS3231
+                       │
+                       └──► 47 Ω ──► IR LED (5 V rail, switched by the 2N2222)
+```
+
+| Part | Role | Notes |
+|---|---|---|
+| TP4056 module **with protection** (the version with DW01 + 8205A chips, 6 pins) | charges the 18650 at up to 1 A to 4.2 V and protects it from over-discharge (~2.5 V), overcharge and short circuits | take the load from **OUT+ / OUT−**, never directly from the B+ / B− cell pads |
+| 18650 Li-ion cell | energy store | use a genuine cell (e.g. 2500–3000 mAh); never a cell with a dented or torn wrapper |
+| 5 V boost converter | raises 3.0–4.2 V to the 5 V the ESP32 board and IR LED need | must supply ≥ 500 mA: Wi-Fi transmit peaks are ~250–400 mA |
+
+**Rough battery life (estimate, not measured).** The ESP32 with Wi-Fi connected averages about 100–130 mA at 5 V. With a 2600 mAh cell and ~85 % boost efficiency:
+2.6 Ah × 3.7 V × 0.85 ÷ (5 V × 0.12 A) ≈ **13–14 hours**. That's enough to ride out power cuts, but the battery pack is a backup supply, not something to run on all the time. For permanent installation use a 5 V USB adapter and keep the battery as a UPS.
+
+**Safety:** the device never touches mains power. It talks to the AC only by infrared, so there is no wiring inside the AC.
 
 ## Placement
 
