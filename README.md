@@ -1,4 +1,4 @@
-<h1 align="center">❄️ Smart AC · IR Based Intelligent Cooling System</h1>
+<h1 align="center">❄️ Smart AC - IR Based Intelligent Cooling System</h1>
 
 <h3 align="center">Turn any remote-controlled air conditioner into a smart, self-regulating one, with no changes to the AC</h3>
 
