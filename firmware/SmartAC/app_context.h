@@ -18,7 +18,7 @@ struct AppContext {
   IrController ir;
   smartac::AutoController autoCtl;
   smartac::ScheduleRunner scheduler;
-  NetworkManager network{settings};
+  WifiService network{settings};
   bool rebootRequested = false;
   uint32_t rebootAtMs = 0;
 };

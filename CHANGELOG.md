@@ -2,6 +2,16 @@
 
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com/), versioning: [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- Firmware: renamed the Wi-Fi class `NetworkManager` → `WifiService`. ESP32 Arduino core 3.x defines its own global `NetworkManager`, which broke the core 3.3.12 build
+- App: the API client called the global `fetch` detached, which browsers reject ("Illegal invocation"), so web builds always showed devices as offline
+
+### Added
+- `tools/device_simulator.py`: the full REST API v1 on a PC (same API-key check, validation and errors), to run the app without hardware
+- Docs: end-to-end walkthrough (`docs/HOW_IT_WORKS.md`), wiring diagram, power-system section, v2 app screenshots, 2025 prototype photos
+
 ## [2.0.0] – 2026-11-28
 
 Full rebuild of the 2025 ELITE project, after the original source code was lost.

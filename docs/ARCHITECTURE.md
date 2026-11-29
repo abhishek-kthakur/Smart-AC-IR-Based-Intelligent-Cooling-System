@@ -20,7 +20,7 @@ flowchart LR
     FS[(LittleFS<br/>irCodes.json<br/>schedules.json)] --- IR
     FS --- Sched
     NVS[(NVS<br/>Wi-Fi, API key,<br/>auto settings)] --- API
-    Net[NetworkManager<br/>WiFiManager, mDNS, OTA]
+    Net[WifiService<br/>WiFiManager, mDNS, OTA]
   end
 
   Client -- "HTTP + X-API-Key<br/>(home Wi-Fi)" --> API
@@ -46,7 +46,7 @@ flowchart LR
 |---|---|
 | `SmartAC.ino` | Startup order, main loop, action wiring (auto/schedule → IR), factory reset, status LED |
 | `settings` | NVS: API key, hostname, auto-mode config |
-| `network_manager` | Captive-portal provisioning, auto-reconnect, mDNS, ArduinoOTA |
+| `network_manager` (`WifiService`) | Captive-portal provisioning, auto-reconnect, mDNS, ArduinoOTA |
 | `api_server` | Routes, authentication, JSON (de)serialisation, error format |
 | `ir_controller` | Load/validate/atomically replace codes, merge built-in codes on boot, transmit with minimum gap |
 | `ir_transmitter` | 38 kHz carrier from LEDC PWM, mark/space timing with `delayMicroseconds` (works on cores 2.x and 3.x) |

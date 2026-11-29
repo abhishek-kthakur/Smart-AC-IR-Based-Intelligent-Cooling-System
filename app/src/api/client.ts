@@ -42,7 +42,9 @@ export class DeviceClient {
     this.baseUrl = `${normalizeBaseUrl(opts.host)}/api/v1`;
     this.apiKey = opts.apiKey;
     this.timeoutMs = opts.timeoutMs ?? 5000;
-    this.fetchImpl = opts.fetchImpl ?? fetch;
+    // Wrap the global fetch: calling it detached (this.fetchImpl(...)) throws
+    // "Illegal invocation" in browsers.
+    this.fetchImpl = opts.fetchImpl ?? ((input, init) => fetch(input, init));
   }
 
   health() {

@@ -59,7 +59,7 @@ static void checkFactoryReset() {
     if (millis() - pressedSince > FACTORY_RESET_HOLD_MS) {
       log_w("Factory reset");
       ctx.settings.factoryReset();
-      NetworkManager::eraseCredentials();
+      WifiService::eraseCredentials();
       LittleFS.remove(SCHEDULES_PATH);
       delay(300);
       ESP.restart();

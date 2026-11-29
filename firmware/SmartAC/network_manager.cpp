@@ -8,7 +8,7 @@
 #include "config.h"
 #include "settings.h"
 
-void NetworkManager::begin() {
+void WifiService::begin() {
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(settings_.hostname().c_str());
   WiFi.setAutoReconnect(true);
@@ -53,7 +53,7 @@ void NetworkManager::begin() {
   log_i("Online: http://%s.local  (%s)", settings_.hostname().c_str(), WiFi.localIP().toString().c_str());
 }
 
-void NetworkManager::loop() {
+void WifiService::loop() {
   ArduinoOTA.handle();
 
   const bool c = connected();
@@ -70,11 +70,11 @@ void NetworkManager::loop() {
   }
 }
 
-bool NetworkManager::connected() const { return WiFi.status() == WL_CONNECTED; }
-String NetworkManager::ip() const { return WiFi.localIP().toString(); }
-int NetworkManager::rssi() const { return WiFi.RSSI(); }
+bool WifiService::connected() const { return WiFi.status() == WL_CONNECTED; }
+String WifiService::ip() const { return WiFi.localIP().toString(); }
+int WifiService::rssi() const { return WiFi.RSSI(); }
 
-void NetworkManager::eraseCredentials() {
+void WifiService::eraseCredentials() {
   WiFiManager wm;
   wm.resetSettings();
 }

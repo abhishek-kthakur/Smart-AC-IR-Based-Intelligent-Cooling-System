@@ -5,9 +5,11 @@
 
 class Settings;
 
-class NetworkManager {
+// Named WifiService (not NetworkManager): ESP32 Arduino core 3.x already
+// defines a global class NetworkManager in its Network library.
+class WifiService {
  public:
-  explicit NetworkManager(Settings& settings) : settings_(settings) {}
+  explicit WifiService(Settings& settings) : settings_(settings) {}
 
   // Blocks until connected. If no credentials are stored (or they fail),
   // opens the "SmartAC-Setup-xxxxxx" access point with a setup page.
