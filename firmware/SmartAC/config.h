@@ -2,7 +2,7 @@
 // are stored in NVS and set through the setup portal / REST API.
 #pragma once
 
-#define FIRMWARE_VERSION "2.0.0"
+#define FIRMWARE_VERSION "2.1.0"
 
 // ---- Pins (ESP32 DevKit v1) ----
 #define PIN_IR_LED        4   // -> 1k -> 2N2222 base
@@ -10,12 +10,13 @@
 #define PIN_I2C_SDA      21   // DS3231
 #define PIN_I2C_SCL      22
 #define PIN_STATUS_LED    2   // on-board LED
-#define PIN_RESET_BUTTON  0   // BOOT button: hold 5 s for factory reset
+#define PIN_RESET_BUTTON  0   // BOOT button: hold 2-5 s = setup portal, 10 s = factory reset
 
 #define DHT_MODEL DHT11
 
 // ---- Time ----
-// POSIX TZ string. India: "IST-5:30". See docs/FIRMWARE.md for others.
+// Default POSIX TZ string (India: "IST-5:30"). It can be changed at runtime
+// from the app or PUT /api/v1/settings; see docs/FIRMWARE.md for others.
 #define TZ_INFO "IST-5:30"
 #define NTP_SERVER_1 "pool.ntp.org"
 #define NTP_SERVER_2 "time.google.com"
@@ -25,9 +26,7 @@
 #define SENSOR_STALE_MS         30000UL    // report no data after this long without a good read
 #define CONTROL_INTERVAL_MS      1000UL
 #define IR_MIN_GAP_MS             250UL    // gap between consecutive IR frames
-#define SCHEDULE_TEMP_DELAY_MS   1500UL    // wait after power-on before setting temperature
-#define FACTORY_RESET_HOLD_MS    5000UL
-#define SETUP_PORTAL_TIMEOUT_S    300
+#define SETUP_PORTAL_TIMEOUT_S    300      // on-demand portal closes itself after 5 min
 
 // ---- Network ----
 #define HTTP_PORT 80

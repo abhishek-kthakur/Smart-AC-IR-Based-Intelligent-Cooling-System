@@ -27,15 +27,21 @@ String fromJson(JsonArrayConst arr, std::vector<Schedule>& out) {
     s.enabled = o["enabled"] | true;
     s.daysMask = 0;
     for (JsonVariantConst d : o["days"].as<JsonArrayConst>()) {
-      const int day = d.as<int>();
-      if (day < 0 || day > 6) return "days must contain values 0 (Sun) to 6 (Sat)";
+      const int day = d.is<int>() ? d.as<int>() : -1;
+      if (day < 0 || day > 6) {
+        out.clear();
+        return "days must contain values 0 (Sun) to 6 (Sat)";
+      }
       s.daysMask |= (uint8_t)(1u << day);
     }
-    const smartac::ScheduleError e = smartac::validateSchedule(s);
-    if (e != smartac::ScheduleError::None) {
-      return String("schedule '") + s.id.c_str() + "': " + smartac::scheduleErrorString(e);
-    }
     out.push_back(s);
+  }
+  size_t bad = 0;
+  const smartac::ScheduleError e = smartac::validateScheduleList(out, &bad);
+  if (e != smartac::ScheduleError::None) {
+    const String id = bad < out.size() ? String(out[bad].id.c_str()) : String();
+    out.clear();
+    return String("schedule '") + id + "': " + smartac::scheduleErrorString(e);
   }
   return String();
 }

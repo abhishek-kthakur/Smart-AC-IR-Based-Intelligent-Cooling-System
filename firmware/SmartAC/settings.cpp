@@ -1,6 +1,9 @@
 #include "settings.h"
 
 #include <Preferences.h>
+
+#include "config.h"
+#include "tz.h"
 #if __has_include(<esp_random.h>)
 #include <esp_random.h>
 #else
@@ -31,7 +34,13 @@ void Settings::begin() {
   auto_.threshold = p.getFloat("autoThr", 28.0f);
   auto_.hysteresis = p.getFloat("autoHys", 1.0f);
   auto_.target = p.getUChar("autoTgt", 22);
+  timeZone_ = p.getString("tz", TZ_INFO);
   p.end();
+
+  if (!smartac::isValidPosixTz(timeZone_.c_str())) {
+    log_w("Stored timezone invalid, using %s", TZ_INFO);
+    timeZone_ = TZ_INFO;
+  }
 
   if (!smartac::validateAutoConfig(auto_)) {
     log_w("Stored auto config invalid, using defaults");
@@ -53,6 +62,22 @@ bool Settings::setApiKey(const String& key) {
   Preferences p;
   p.begin(kNs, false);
   p.putString("apiKey", key);
+  p.end();
+  return true;
+}
+
+String Settings::rotateApiKey() {
+  const String key = generateApiKey();
+  setApiKey(key);
+  return key;
+}
+
+bool Settings::setTimeZone(const String& tz) {
+  if (!smartac::isValidPosixTz(tz.c_str())) return false;
+  timeZone_ = tz;
+  Preferences p;
+  p.begin(kNs, false);
+  p.putString("tz", tz);
   p.end();
   return true;
 }

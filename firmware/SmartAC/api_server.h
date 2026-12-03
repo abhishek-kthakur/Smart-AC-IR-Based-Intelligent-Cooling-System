@@ -11,7 +11,12 @@ class ApiServer {
  public:
   explicit ApiServer(AppContext& ctx);
   void begin();
-  void loop() { server_.handleClient(); }
+  void loop() {
+    if (running_) server_.handleClient();
+  }
+  // The Wi-Fi setup portal needs port 80 while it is open.
+  void suspend();
+  void resume();
 
  private:
   // helpers
@@ -35,9 +40,13 @@ class ApiServer {
   void handlePutSchedules();
   void handleEvents();
   void handleReboot();
+  void handleGetSettings();
+  void handlePutSettings();
+  void handleRotateKey();
 
   void writeAuto(JsonObject o);
 
   AppContext& ctx_;
   WebServer server_;
+  bool running_ = false;
 };

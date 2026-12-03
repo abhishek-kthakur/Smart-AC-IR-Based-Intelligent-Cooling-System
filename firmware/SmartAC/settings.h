@@ -11,8 +11,13 @@ class Settings {
 
   const String& apiKey() const { return apiKey_; }
   bool setApiKey(const String& key);  // validates: 8-32 chars [A-Za-z0-9]
+  String rotateApiKey();              // new random key from the hardware RNG, saved; returns it
 
   const String& hostname() const { return hostname_; }
+
+  // POSIX TZ string used for schedules and local time, e.g. "IST-5:30".
+  const String& timeZone() const { return timeZone_; }
+  bool setTimeZone(const String& tz);  // validates with smartac::isValidPosixTz
 
   const smartac::AutoConfig& autoConfig() const { return auto_; }
   void saveAutoConfig(const smartac::AutoConfig& c);
@@ -26,5 +31,6 @@ class Settings {
   static String generateApiKey();
   String apiKey_;
   String hostname_;
+  String timeZone_;
   smartac::AutoConfig auto_;
 };

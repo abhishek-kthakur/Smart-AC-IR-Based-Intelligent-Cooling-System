@@ -1,10 +1,13 @@
 #include "api_server.h"
 
 #include <WiFi.h>
+#include <esp_system.h>
 
+#include "ac_plan.h"
 #include "app_context.h"
 #include "config.h"
 #include "schedule_store.h"
+#include "tz.h"
 
 namespace {
 constexpr const char* kApiKeyHeader = "X-API-Key";
@@ -15,6 +18,21 @@ bool safeEquals(const String& a, const String& b) {
   uint8_t diff = 0;
   for (size_t i = 0; i < a.length(); ++i) diff |= (uint8_t)(a[i] ^ b[i]);
   return diff == 0;
+}
+
+const char* resetReasonString() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return "power_on";
+    case ESP_RST_SW: return "software";
+    case ESP_RST_PANIC: return "panic";
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT: return "watchdog";
+    case ESP_RST_BROWNOUT: return "brownout";
+    case ESP_RST_DEEPSLEEP: return "deep_sleep";
+    case ESP_RST_EXT: return "external";
+    default: return "other";
+  }
 }
 }  // namespace
 
@@ -36,6 +54,9 @@ void ApiServer::begin() {
   server_.on("/api/v1/schedules", HTTP_PUT, [this] { handlePutSchedules(); });
   server_.on("/api/v1/events", HTTP_GET, [this] { handleEvents(); });
   server_.on("/api/v1/system/reboot", HTTP_POST, [this] { handleReboot(); });
+  server_.on("/api/v1/settings", HTTP_GET, [this] { handleGetSettings(); });
+  server_.on("/api/v1/settings", HTTP_PUT, [this] { handlePutSettings(); });
+  server_.on("/api/v1/settings/rotate-key", HTTP_POST, [this] { handleRotateKey(); });
 
   server_.onNotFound([this] {
     if (server_.method() == HTTP_OPTIONS) {  // CORS preflight
@@ -45,7 +66,20 @@ void ApiServer::begin() {
     }
     sendError(404, "not_found", "No such endpoint: " + server_.uri());
   });
+  resume();
+}
+
+void ApiServer::suspend() {
+  if (!running_) return;
+  server_.stop();
+  running_ = false;
+  log_i("API paused while the setup portal is open");
+}
+
+void ApiServer::resume() {
+  if (running_) return;
   server_.begin();
+  running_ = true;
 }
 
 // ------------------------------------------------------------------ helpers
@@ -100,6 +134,9 @@ void ApiServer::writeAuto(JsonObject o) {
   o["target"] = c.target;
   o["state"] = smartac::autoStateString(ctx_.autoCtl.state());
   o["targetCodeAvailable"] = ctx_.ir.has(("temp_" + String(c.target)));
+  // The code auto mode will really send: temp_N, else mode_cool, else poweron.
+  const std::string code = smartac::chooseCoolingCode(c.target, [this](const std::string& n) { return ctx_.ir.has(n.c_str()); });
+  if (code.empty()) o["effectiveCode"] = nullptr; else o["effectiveCode"] = code.c_str();
 }
 
 // ----------------------------------------------------------------- handlers
@@ -122,6 +159,11 @@ void ApiServer::handleStatus() {
   dev["rssi"] = ctx_.network.rssi();
   dev["uptimeS"] = millis() / 1000;
   dev["freeHeap"] = ESP.getFreeHeap();
+  dev["resetReason"] = resetReasonString();
+
+  JsonObject net = doc["network"].to<JsonObject>();
+  net["ssid"] = ctx_.network.ssid();
+  net["connected"] = ctx_.network.connected();
 
   JsonObject s = doc["sensor"].to<JsonObject>();
   const float t = ctx_.sensors.temperatureC();
@@ -135,11 +177,13 @@ void ApiServer::handleStatus() {
   tm["local"] = ctx_.clock.isoLocal();
   tm["rtc"] = ctx_.clock.rtcPresent();
   tm["ntpSynced"] = ctx_.clock.ntpSynced();
+  tm["timezone"] = ctx_.settings.timeZone();
 
   writeAuto(doc["auto"].to<JsonObject>());
 
   JsonObject ir = doc["ir"].to<JsonObject>();
   ir["lastCommand"] = ctx_.ir.lastCommand();
+  ir["pending"] = (uint32_t)ctx_.irQueue.size();
   JsonArray codes = ir["codes"].to<JsonArray>();
   for (const auto& n : ctx_.ir.names()) codes.add(n);
 
@@ -256,4 +300,59 @@ void ApiServer::handleReboot() {
   sendJson(202, doc);
   ctx_.rebootRequested = true;
   ctx_.rebootAtMs = millis() + 500;
+}
+
+void ApiServer::handleGetSettings() {
+  if (!requireAuth()) return;
+  JsonDocument doc;
+  doc["hostname"] = ctx_.settings.hostname();
+  doc["timezone"] = ctx_.settings.timeZone();
+  sendJson(200, doc);
+}
+
+// Partial update: { "timezone": "IST-5:30", "apiKey": "newKey123" }
+void ApiServer::handlePutSettings() {
+  if (!requireAuth()) return;
+  JsonDocument body;
+  if (!parseBody(body)) return;
+  if (!body.is<JsonObject>()) return sendError(400, "bad_request", "Body must be a JSON object");
+
+  // Validate everything before changing anything.
+  const bool hasTz = !body["timezone"].isNull();
+  const bool hasKey = !body["apiKey"].isNull();
+  const String tz = body["timezone"] | "";
+  const String key = body["apiKey"] | "";
+  if (hasTz && !smartac::isValidPosixTz(tz.c_str())) {
+    return sendError(422, "invalid_settings", "timezone must be a POSIX TZ string such as IST-5:30");
+  }
+  if (hasKey && !Settings::isValidApiKey(key)) {
+    return sendError(422, "invalid_settings", "apiKey must be 8-32 letters/digits");
+  }
+
+  if (hasTz && tz != ctx_.settings.timeZone()) {
+    ctx_.settings.setTimeZone(tz);
+    ctx_.clock.setTimeZone(tz);
+    ctx_.events.add("api", "timezone set to " + tz);
+  }
+  if (hasKey && key != ctx_.settings.apiKey()) {
+    ctx_.settings.setApiKey(key);
+    ctx_.network.updateOtaPassword();
+    ctx_.events.add("api", "API key changed");
+  }
+  // Not handleGetSettings(): the request's old key may no longer be valid.
+  JsonDocument doc;
+  doc["hostname"] = ctx_.settings.hostname();
+  doc["timezone"] = ctx_.settings.timeZone();
+  sendJson(200, doc);
+}
+
+// New random key from the ESP32 hardware RNG. The old key stops working at once.
+void ApiServer::handleRotateKey() {
+  if (!requireAuth()) return;
+  const String key = ctx_.settings.rotateApiKey();
+  ctx_.network.updateOtaPassword();
+  ctx_.events.add("api", "API key rotated");
+  JsonDocument doc;
+  doc["apiKey"] = key;
+  sendJson(200, doc);
 }
