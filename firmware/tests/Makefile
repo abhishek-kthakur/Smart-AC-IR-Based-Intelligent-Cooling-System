@@ -5,7 +5,8 @@
 
 CXX      ?= g++
 SKETCH   := ../SmartAC
-CORE_SRC := $(SKETCH)/schedule.cpp $(SKETCH)/auto_controller.cpp $(SKETCH)/ir_code.cpp
+CORE_SRC := $(SKETCH)/schedule.cpp $(SKETCH)/auto_controller.cpp $(SKETCH)/ir_code.cpp \
+            $(SKETCH)/ac_plan.cpp $(SKETCH)/button_gesture.cpp $(SKETCH)/tz.cpp
 FLAGS    := -Wall -Wextra -Werror -I$(SKETCH) -I.
 
 .PHONY: test cxx11 clean

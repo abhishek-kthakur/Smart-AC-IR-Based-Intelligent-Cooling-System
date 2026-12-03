@@ -8,10 +8,14 @@
 
 #include "schedule.h"
 
+// Unix times before this (2024-01-01) mean "clock not set yet".
+constexpr time_t kMinValidEpoch = 1704067200;
+
 class TimeService {
  public:
-  void begin();      // call before Wi-Fi
-  void startNtp();   // call after Wi-Fi connects
+  void begin(const String& tz);  // call before Wi-Fi; tz is a POSIX TZ string
+  void startNtp();               // safe to call before Wi-Fi is up; SNTP retries
+  void setTimeZone(const String& tz);  // applies immediately
   void loop();       // writes NTP time to the RTC when a sync happened
 
   bool valid() const;
@@ -23,6 +27,7 @@ class TimeService {
  private:
   static void onNtpSync(struct timeval* tv);
   static volatile bool pendingRtcWrite_;
+  String tz_;
   RTC_DS3231 rtc_;
   bool rtcOk_ = false;
   bool ntpSynced_ = false;

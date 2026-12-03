@@ -32,9 +32,13 @@ struct Schedule {
   bool enabled = true;
 };
 
-enum class ScheduleError : uint8_t { None, EmptyId, BadHour, BadMinute, BadTemperature, NoDays };
+enum class ScheduleError : uint8_t { None, EmptyId, BadHour, BadMinute, BadTemperature, NoDays, DuplicateId, TooMany };
 
 ScheduleError validateSchedule(const Schedule& s);
+
+// Validates every schedule plus list-wide rules (unique ids, at most
+// kMaxSchedules). On error, *badIndex (if given) is the offending entry.
+ScheduleError validateScheduleList(const std::vector<Schedule>& list, size_t* badIndex = nullptr);
 const char* scheduleErrorString(ScheduleError e);
 
 bool isDue(const Schedule& s, const LocalTime& t);
@@ -49,8 +53,13 @@ class ScheduleRunner {
   // Returns the schedules that should fire now. Empty if this minute was already handled.
   std::vector<Schedule> due(const LocalTime& t);
 
- private:
+  // The last minute that was handled. The firmware keeps it in RTC memory, so
+  // a reboot (watchdog, OTA, API) inside a schedule's minute does not fire it twice.
+  int64_t lastMinuteKey() const { return lastMinuteKey_; }
+  void restoreLastMinuteKey(int64_t key) { lastMinuteKey_ = key; }
   static int64_t minuteKey(const LocalTime& t);
+
+ private:
   std::vector<Schedule> schedules_;
   int64_t lastMinuteKey_ = -1;
 };

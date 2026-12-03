@@ -13,6 +13,29 @@ ScheduleError validateSchedule(const Schedule& s) {
   return ScheduleError::None;
 }
 
+ScheduleError validateScheduleList(const std::vector<Schedule>& list, size_t* badIndex) {
+  if (list.size() > kMaxSchedules) {
+    if (badIndex) *badIndex = kMaxSchedules;
+    return ScheduleError::TooMany;
+  }
+  for (size_t i = 0; i < list.size(); ++i) {
+    ScheduleError e = validateSchedule(list[i]);
+    if (e == ScheduleError::None) {
+      for (size_t j = 0; j < i; ++j) {
+        if (list[j].id == list[i].id) {
+          e = ScheduleError::DuplicateId;
+          break;
+        }
+      }
+    }
+    if (e != ScheduleError::None) {
+      if (badIndex) *badIndex = i;
+      return e;
+    }
+  }
+  return ScheduleError::None;
+}
+
 const char* scheduleErrorString(ScheduleError e) {
   switch (e) {
     case ScheduleError::None: return "ok";
@@ -21,6 +44,8 @@ const char* scheduleErrorString(ScheduleError e) {
     case ScheduleError::BadMinute: return "minute must be 0-59";
     case ScheduleError::BadTemperature: return "temperature must be 0 (unchanged) or 16-30";
     case ScheduleError::NoDays: return "at least one day must be selected";
+    case ScheduleError::DuplicateId: return "id is used by another schedule";
+    case ScheduleError::TooMany: return "too many schedules (max 16)";
   }
   return "unknown";
 }

@@ -9,13 +9,8 @@
 
 volatile bool TimeService::pendingRtcWrite_ = false;
 
-namespace {
-constexpr time_t kMinValidEpoch = 1704067200;  // 2024-01-01
-}
-
-void TimeService::begin() {
-  setenv("TZ", TZ_INFO, 1);
-  tzset();
+void TimeService::begin(const String& tz) {
+  setTimeZone(tz);
 
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
   rtcOk_ = rtc_.begin(&Wire);
@@ -35,9 +30,15 @@ void TimeService::begin() {
   }
 }
 
+void TimeService::setTimeZone(const String& tz) {
+  tz_ = tz;
+  setenv("TZ", tz_.c_str(), 1);
+  tzset();
+}
+
 void TimeService::startNtp() {
   sntp_set_time_sync_notification_cb(&TimeService::onNtpSync);
-  configTzTime(TZ_INFO, NTP_SERVER_1, NTP_SERVER_2);
+  configTzTime(tz_.c_str(), NTP_SERVER_1, NTP_SERVER_2);
 }
 
 // Runs in the lwIP task: only set a flag, do I2C from loop().
